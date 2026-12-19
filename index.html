@@ -4,6 +4,10 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Monitoreo de temperatura y humedad</title>
+    <meta
+      name="description"
+      content="Panel de monitoreo ambiental en tiempo real con históricos de temperatura y humedad."
+    />
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -23,16 +27,48 @@
           <h1>Temperatura y humedad en tiempo real</h1>
           <p>
             Revisa la evolución histórica de ambas mediciones, filtra por
-            fechas y detecta cambios de un vistazo.
+            fechas, exporta los registros y detecta cambios de un vistazo.
           </p>
         </div>
-        <div class="hero-badge" aria-label="Estado general">
-          <span class="badge-dot"></span>
-          <span>Datos conectados a la API</span>
+
+        <div class="header-actions">
+          <div
+            id="api-status-badge"
+            class="hero-badge"
+            data-state="loading"
+            aria-label="Estado de conexión con la API"
+            aria-live="polite"
+          >
+            <span class="badge-dot"></span>
+            <span id="api-status-text">Conectando a la API...</span>
+          </div>
+          <button
+            id="btn-theme"
+            class="icon-button"
+            type="button"
+            aria-label="Cambiar entre tema claro y oscuro"
+            title="Cambiar tema"
+          >
+            <span id="theme-icon" aria-hidden="true">🌙</span>
+          </button>
         </div>
       </header>
 
       <section class="panel filters-panel" aria-label="Filtros de fechas">
+        <div class="presets-row" role="group" aria-label="Rangos rápidos">
+          <span class="presets-label">Rango rápido:</span>
+          <button type="button" class="preset-chip" data-days="1">Hoy</button>
+          <button type="button" class="preset-chip is-active" data-days="7">
+            7 días
+          </button>
+          <button type="button" class="preset-chip" data-days="14">
+            14 días
+          </button>
+          <button type="button" class="preset-chip" data-days="30">
+            30 días
+          </button>
+        </div>
+
         <div class="controles">
           <label>
             <span>Desde</span>
@@ -42,30 +78,63 @@
             <span>Hasta</span>
             <input type="date" id="fecha-hasta" title="Fecha final" />
           </label>
-          <button id="btn-actualizar" type="button">Actualizar datos</button>
+          <div class="controles-actions">
+            <button id="btn-actualizar" class="btn-primary" type="button">
+              Actualizar datos
+            </button>
+            <button
+              id="btn-exportar"
+              class="btn-secondary"
+              type="button"
+              disabled
+              title="Descargar los datos filtrados en formato CSV"
+            >
+              Exportar CSV
+            </button>
+          </div>
         </div>
+
         <div class="filters-meta">
-          <p id="estado-carga" class="estado-carga"></p>
+          <p id="estado-carga" class="estado-carga" aria-live="polite"></p>
           <p id="ultima-actualizacion" class="ultima-actualizacion"></p>
         </div>
       </section>
 
       <section class="metrics" aria-label="Resumen de datos">
-        <article class="metric-card">
-          <span class="metric-label">Registros</span>
-          <strong id="metric-registros">--</strong>
+        <article class="metric-card metric-temp">
+          <div class="metric-top">
+            <span class="metric-label">Temperatura actual</span>
+            <span class="metric-icon" aria-hidden="true">°C</span>
+          </div>
+          <strong id="metric-temp-actual">--</strong>
+          <span id="metric-temperatura-media" class="metric-sub">Media: --</span>
         </article>
-        <article class="metric-card">
-          <span class="metric-label">Temperatura media</span>
-          <strong id="metric-temperatura-media">--</strong>
+
+        <article class="metric-card metric-hum">
+          <div class="metric-top">
+            <span class="metric-label">Humedad actual</span>
+            <span class="metric-icon" aria-hidden="true">%</span>
+          </div>
+          <strong id="metric-hum-actual">--</strong>
+          <span id="metric-humedad-media" class="metric-sub">Media: --</span>
         </article>
+
         <article class="metric-card">
-          <span class="metric-label">Humedad media</span>
-          <strong id="metric-humedad-media">--</strong>
-        </article>
-        <article class="metric-card">
-          <span class="metric-label">Rango de temperatura</span>
+          <div class="metric-top">
+            <span class="metric-label">Rango de temperatura</span>
+            <span class="metric-icon" aria-hidden="true">Δ</span>
+          </div>
           <strong id="metric-rango">--</strong>
+          <span id="metric-rango-hum" class="metric-sub">Humedad: --</span>
+        </article>
+
+        <article class="metric-card">
+          <div class="metric-top">
+            <span class="metric-label">Registros</span>
+            <span class="metric-icon" aria-hidden="true">#</span>
+          </div>
+          <strong id="metric-registros">--</strong>
+          <span id="metric-rango-fechas" class="metric-sub">Rango: --</span>
         </article>
       </section>
 
@@ -75,14 +144,62 @@
             <p class="panel-kicker">Tendencia</p>
             <h2>Registro histórico de mediciones</h2>
           </div>
-          <p class="panel-note">Temperatura en °C y humedad en %.</p>
+          <div class="chart-controls">
+            <div class="segmented-control" role="group" aria-label="Series visibles">
+              <button type="button" class="segment-btn is-active" data-series="both">
+                Ambas
+              </button>
+              <button type="button" class="segment-btn" data-series="temp">
+                Temperatura
+              </button>
+              <button type="button" class="segment-btn" data-series="hum">
+                Humedad
+              </button>
+            </div>
+          </div>
         </div>
+
         <div class="chart-shell">
           <canvas id="grafica"></canvas>
+          <div id="chart-empty" class="chart-empty" hidden>
+            <p id="chart-empty-title" class="chart-empty-title">Sin datos</p>
+            <p id="chart-empty-desc" class="chart-empty-desc">
+              Prueba a cambiar el rango de fechas o vuelve a intentarlo.
+            </p>
+            <button id="btn-reintentar" class="btn-secondary" type="button">
+              Reintentar
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel table-panel" aria-label="Últimas lecturas">
+        <div class="panel-header">
+          <div>
+            <p class="panel-kicker">Detalle</p>
+            <h2>Últimas lecturas registradas</h2>
+          </div>
+          <p id="table-note" class="panel-note">Mostrando las más recientes.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="readings-table">
+            <thead>
+              <tr>
+                <th>Fecha y hora</th>
+                <th>Temperatura</th>
+                <th>Humedad del suelo</th>
+              </tr>
+            </thead>
+            <tbody id="tabla-lecturas">
+              <tr>
+                <td colspan="3" class="table-empty">Cargando registros...</td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       </section>
     </main>
 
-  <script src="app.js" defer></script>
-</body>
+    <script src="app.js" defer></script>
+  </body>
 </html>
