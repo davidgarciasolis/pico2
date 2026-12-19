@@ -2,7 +2,7 @@ let chart;
 let activeRequest = 0;
 let activeController = null;
 
-const API_URL = "https://api.mueblesavenida.com/items/temperaturas";
+const API_URL = "https://api3.mueblesavenida.com/items/temperaturas";
 
 const dateFormatter = new Intl.DateTimeFormat("es-ES", {
   day: "2-digit",
